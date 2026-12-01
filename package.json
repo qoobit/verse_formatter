@@ -1,0 +1,200 @@
+{
+    "name": "verse-formatter",
+    "displayName": "QOOBIT Verse Formatter",
+    "description": "Formats Verse (.verse) files and checks naming conventions according to Epic's Verse Code Style Guide.",
+    "version": "0.1.0",
+    "publisher": "qoobit",
+    "author": {
+        "name": "QOOBIT"
+    },
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/qoobit/verse_formatter.git"
+    },
+    "bugs": {
+        "url": "https://github.com/qoobit/verse_formatter/issues"
+    },
+    "homepage": "https://github.com/qoobit/verse_formatter#readme",
+    "engines": {
+        "vscode": "^1.90.0"
+    },
+    "categories": [
+        "Formatters",
+        "Linters"
+    ],
+    "keywords": [
+        "verse",
+        "uefn",
+        "fortnite",
+        "formatter",
+        "style guide",
+        "linter"
+    ],
+    "activationEvents": [
+        "onLanguage:verse"
+    ],
+    "main": "./dist/client.js",
+    "contributes": {
+        "languages": [
+            {
+                "id": "verse",
+                "aliases": [
+                    "Verse",
+                    "verse"
+                ],
+                "extensions": [
+                    ".verse"
+                ]
+            }
+        ],
+        "commands": [
+            {
+                "command": "qoobitVerse.setAsDefaultFormatter",
+                "title": "Set as Default Verse Formatter",
+                "category": "QOOBIT Verse"
+            },
+            {
+                "command": "qoobitVerse.restartServer",
+                "title": "Restart Language Server",
+                "category": "QOOBIT Verse"
+            }
+        ],
+        "configuration": {
+            "title": "QOOBIT Verse Formatter",
+            "properties": {
+                "qoobitVerse.format.enable": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Enable document and range formatting for Verse files."
+                },
+                "qoobitVerse.format.indentSize": {
+                    "type": "integer",
+                    "default": 4,
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "Spaces per indentation level. The Verse style guide uses 4."
+                },
+                "qoobitVerse.format.tabSize": {
+                    "type": "integer",
+                    "default": 4,
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "Width used to interpret existing tab characters when normalizing indentation."
+                },
+                "qoobitVerse.format.typeAnnotationSpacing": {
+                    "type": "string",
+                    "enum": [
+                        "compact",
+                        "spaced"
+                    ],
+                    "enumDescriptions": [
+                        "Name:type (style guide recommendation)",
+                        "Name : type"
+                    ],
+                    "default": "compact",
+                    "description": "Spacing around the colon in type annotations."
+                },
+                "qoobitVerse.format.operatorSpacing": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Put single spaces around binary operators (+, -, *, /, <, >, <=, >=, <>, and, or). When off, existing operator spacing is kept."
+                },
+                "qoobitVerse.format.maxBlankLines": {
+                    "type": "integer",
+                    "default": 2,
+                    "minimum": 0,
+                    "description": "Maximum number of consecutive blank lines to keep."
+                },
+                "qoobitVerse.format.sortUsings": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Sort contiguous blocks of single-line `using { ... }` statements alphabetically."
+                },
+                "qoobitVerse.format.splitAttributes": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Move attributes such as `@editable` onto their own line above the declaration."
+                },
+                "qoobitVerse.format.removeEmptyClassParens": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Rewrite `class():` as `class:` for classes that do not inherit."
+                },
+                "qoobitVerse.format.trimTrailingWhitespace": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Remove trailing whitespace."
+                },
+                "qoobitVerse.format.finalNewline": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "End formatted files with exactly one newline."
+                },
+                "qoobitVerse.lint.enable": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Report naming-convention and style diagnostics."
+                },
+                "qoobitVerse.lint.ignoreDigestFiles": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Skip diagnostics for generated `*.digest.verse` files."
+                },
+                "qoobitVerse.lint.rules": {
+                    "type": "object",
+                    "default": {},
+                    "markdownDescription": "Override rule severities, for example `{ \"QV105\": \"off\", \"QV102\": \"error\" }`. Valid severities: `off`, `hint`, `info`, `warning`, `error`. See the README for the list of rules.",
+                    "additionalProperties": {
+                        "type": "string",
+                        "enum": [
+                            "off",
+                            "hint",
+                            "info",
+                            "warning",
+                            "error"
+                        ]
+                    }
+                },
+                "qoobitVerse.promptDefaultFormatter": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Offer to make QOOBIT Verse Formatter the default formatter for Verse files when another formatter is selected."
+                },
+                "qoobitVerse.trace.server": {
+                    "type": "string",
+                    "enum": [
+                        "off",
+                        "messages",
+                        "verbose"
+                    ],
+                    "default": "off",
+                    "description": "Trace communication between VS Code and the QOOBIT Verse language server."
+                }
+            }
+        }
+    },
+    "scripts": {
+        "build": "node esbuild.mjs",
+        "watch": "node esbuild.mjs --watch",
+        "typecheck": "tsc --noEmit -p .",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "vscode:prepublish": "npm run typecheck && node esbuild.mjs --production",
+        "package": "vsce package --no-dependencies",
+        "publish": "vsce publish --no-dependencies"
+    },
+    "dependencies": {
+        "vscode-languageclient": "^9.0.1",
+        "vscode-languageserver": "^9.0.1",
+        "vscode-languageserver-textdocument": "^1.0.12"
+    },
+    "devDependencies": {
+        "@types/node": "^20.0.0",
+        "@types/vscode": "1.90.0",
+        "@vscode/vsce": "^3.0.0",
+        "esbuild": "^0.25.0",
+        "typescript": "^5.6.0",
+        "vitest": "^3.0.0"
+    }
+}

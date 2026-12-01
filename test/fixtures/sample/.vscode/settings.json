@@ -1,0 +1,6 @@
+{
+    "[verse]": {
+        "editor.defaultFormatter": "qoobit.verse-formatter"
+    },
+    "qoobitVerse.promptDefaultFormatter": false
+}
