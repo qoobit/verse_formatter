@@ -6,6 +6,7 @@ import { attributeEnd } from '../rules/rewrites';
 import { colonKind } from '../rules/spacing';
 import { isPascalCase, isSnakeCase, toPascalCase, toSnakeCase } from './case';
 import { RULES } from './rules';
+import { looksLikeParams, splitItems } from '../syntax';
 
 export { RULES } from './rules';
 
@@ -261,31 +262,6 @@ export function lintVerse(text: string, options: LintOptions = {}): LintDiagnost
     return applySuppressions(diags, tokens);
 }
 
-/** Splits the tokens between brackets at `openIdx`..`closeIdx` into top-level comma separated items. */
-function splitItems(code: Token[], openIdx: number, closeIdx: number, partner: Map<Token, Token>): Token[][] {
-    const items: Token[][] = [];
-    let cur: Token[] = [];
-    for (let k = openIdx + 1; k < closeIdx; k++) {
-        const t = code[k];
-        if (t.kind === 'open') {
-            const close = partner.get(t);
-            const ci = close ? code.indexOf(close, k) : -1;
-            if (ci < 0) return items;
-            cur.push(...code.slice(k, ci + 1));
-            k = ci;
-            continue;
-        }
-        if (isOp(t, ',') || isOp(t, ';')) {
-            if (cur.length) items.push(cur);
-            cur = [];
-            continue;
-        }
-        cur.push(t);
-    }
-    if (cur.length) items.push(cur);
-    return items;
-}
-
 /** Bindings inside `if (...)`, `for (...)`: `X := Foo[]`, `X : Items`, `K -> V : Map`. */
 function collectBindings(code: Token[], partner: Map<Token, Token>, out: Declaration[]) {
     for (let i = 0; i < code.length - 1; i++) {
@@ -338,17 +314,6 @@ function collectParams(code: Token[], openIdx: number, closeIdx: number, partner
             if (clause[0]?.kind === 'ident' && isOp(clause[1], ':')) out.push({ token: clause[0], kind: 'typeParam' });
         }
     }
-}
-
-/** True if the bracket group contains a top-level `Name:type` annotation (i.e. looks like a parameter list). */
-function looksLikeParams(code: Token[], openIdx: number, closeIdx: number, partner: Map<Token, Token>): boolean {
-    if (closeIdx === openIdx + 1) return true;
-    return splitItems(code, openIdx, closeIdx, partner).some((item) => {
-        let k = 0;
-        if (isOp(item[k], '?')) k++;
-        if (isOpen(item[k], '(')) return true;
-        return isOp(item[k], ':') || (item[k]?.kind === 'ident' && isOp(item[k + 1], ':'));
-    });
 }
 
 /** Is the right-hand side of `name := ...` purely a type expression (a type alias)? */

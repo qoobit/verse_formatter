@@ -2,8 +2,9 @@ import { LexError, matchBrackets, Token, tokenize } from './lexer';
 import { computeDepths, LogicalLine, measureIndent, splitLines } from './lines';
 import { FormatOptions, resolveFormatOptions } from './options';
 import { collectSpacedBraces, separator, SpacingContext } from './rules/spacing';
-import { removeEmptyClassParens, sortUsings, splitAttributes } from './rules/rewrites';
+import { attributeEnd, removeEmptyClassParens, sortUsings, splitAttributes } from './rules/rewrites';
 import { computeEdits, TextEditOffsets } from './diff';
+import { isFunctionDefinition } from './syntax';
 
 export interface FormatResult {
     /** Formatted text (equal to the input when formatting was skipped). */
@@ -95,25 +96,99 @@ function formatUnchecked(input: string, options: FormatOptions): string {
     for (const line of lines) collectSpacedBraces(line.tokens, spacedBraces);
     const ctx: SpacingContext = { options, partner, spacedBraces };
 
+    const minBlankBefore = blockSeparation(lines, partner, options);
+
     // Print
     const out: string[] = [];
     let blankRun = 0;
-    for (const line of lines) {
+    lines.forEach((line, i) => {
         if (line.blank) {
             blankRun++;
-            continue;
+            return;
         }
         if (out.length > 0) {
-            for (let k = 0; k < Math.min(blankRun, options.maxBlankLines); k++) out.push('');
+            const blanks = Math.max(Math.min(blankRun, options.maxBlankLines), minBlankBefore.get(i) ?? 0);
+            for (let k = 0; k < blanks; k++) out.push('');
         }
         blankRun = 0;
         out.push(printLine(line, ctx, eol));
-    }
+    });
 
     let result = out.join(eol);
     const endsWithNewline = /\n\s*$/.test(text) || text.length === 0;
     if (out.length > 0 && (options.finalNewline || endsWithNewline)) result += eol;
     return (hasBom ? '﻿' : '') + result;
+}
+
+/**
+ * Blank-line separation preferences (`blankLinesBetweenFunctions`,
+ * `blankLinesBetweenAttributedVariables`). Returns a map from line index to the minimum
+ * number of blank lines that must precede it.
+ *
+ * A separated statement (a function definition, or a variable with attributes) is kept
+ * apart from the sibling statements before and after it. Doc comments and attribute lines
+ * directly above it stay attached, and nothing is inserted right after a block header.
+ */
+function blockSeparation(lines: LogicalLine[], partner: Map<Token, Token>, options: FormatOptions): Map<number, number> {
+    const result = new Map<number, number>();
+    const fnCount = options.blankLinesBetweenFunctions;
+    const varCount = options.blankLinesBetweenAttributedVariables;
+    if (fnCount <= 0 && varCount <= 0) return result;
+
+    const codeOf = (l: LogicalLine) => l.tokens.filter((t) => t.kind !== 'comment' && t.kind !== 'blockComment');
+    /** Attribute-only line: `@editable`, `@available {X := 1}`. */
+    const isAttributeLine = (l: LogicalLine) => {
+        const code = codeOf(l);
+        let k = 0;
+        while (k < code.length && code[k].kind === 'attribute') {
+            k = attributeEnd(code, k, partner);
+            if (k < 0) return false;
+        }
+        return code.length > 0 && k === code.length;
+    };
+    /** Comment-only and attribute-only lines belong to the statement that follows. */
+    const isLeading = (l: LogicalLine) => l.commentOnly || isAttributeLine(l);
+    const require = (index: number, count: number) => result.set(index, Math.max(result.get(index) ?? 0, count));
+
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (line.blank || line.continuation || isLeading(line)) continue;
+        const depth = line.depth;
+
+        // Leading doc comments / attributes directly above (no blank line between)
+        let start = i;
+        while (start > 0) {
+            const prev = lines[start - 1];
+            if (prev.blank || prev.continuation || prev.depth !== depth || !isLeading(prev)) break;
+            start--;
+        }
+
+        let count = 0;
+        if (isFunctionDefinition(line.tokens, partner)) count = fnCount;
+        else {
+            const hasAttributes =
+                codeOf(line)[0]?.kind === 'attribute' || lines.slice(start, i).some((l) => isAttributeLine(l));
+            if (hasAttributes) count = varCount;
+        }
+        if (count <= 0) continue;
+
+        // Separate from the previous sibling, unless this is the first thing in the block.
+        let p = start - 1;
+        while (p >= 0 && lines[p].blank) p--;
+        if (p >= 0 && lines[p].depth >= depth) require(start, count);
+
+        // Separate from the next sibling. The statement ends at the next code line at this depth
+        // or shallower; comment lines are skipped because their indentation does not end a block.
+        let q = i + 1;
+        while (q < lines.length && (lines[q].blank || lines[q].continuation || lines[q].commentOnly || lines[q].depth > depth)) q++;
+        if (q < lines.length && lines[q].depth === depth) {
+            // Comments/attributes directly above the next statement belong to it: the blank goes before them.
+            let target = q;
+            while (target > i + 1 && !lines[target - 1].blank && lines[target - 1].depth === depth && isLeading(lines[target - 1])) target--;
+            require(target, count);
+        }
+    }
+    return result;
 }
 
 function printLine(line: LogicalLine, ctx: SpacingContext, eol: string): string {

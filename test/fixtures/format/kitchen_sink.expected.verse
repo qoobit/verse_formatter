@@ -11,8 +11,10 @@ my_base_type := class:
 game_manager<public> := class<concrete>(creative_device):
     @editable
     Button:button_device = button_device{}
+
     @editable_number(float) {MinValue := option{0.0}}
     Speed:float = 1.0
+
     var Score:int = 0
     var MaybePlayer:?agent = false
 

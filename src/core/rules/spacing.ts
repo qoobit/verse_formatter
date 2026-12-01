@@ -151,6 +151,9 @@ export function separator(line: Token[], idx: number, ctx: SpacingContext): stri
         const kind = colonKind(line, idx - 1, partner);
         if (kind === 'qualifier') return '';
         if (kind === 'block') return ' ';
+        // Anonymous parameter `(:float)` / `(A:int, :float)` has no name to separate from.
+        const beforeColon = line[idx - 2];
+        if (!beforeColon || beforeColon.kind === 'open' || isOp(beforeColon, ',')) return '';
         return options.typeAnnotationSpacing === 'spaced' ? ' ' : '';
     }
 

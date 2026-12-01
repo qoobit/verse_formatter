@@ -4,6 +4,10 @@ export interface FormatOptions {
     typeAnnotationSpacing: 'compact' | 'spaced';
     operatorSpacing: boolean;
     maxBlankLines: number;
+    /** Minimum blank lines around function definitions within a block (0 = keep existing spacing). */
+    blankLinesBetweenFunctions: number;
+    /** Minimum blank lines around variables that have attributes such as @editable (0 = keep existing spacing). */
+    blankLinesBetweenAttributedVariables: number;
     sortUsings: boolean;
     splitAttributes: boolean;
     removeEmptyClassParens: boolean;
@@ -17,6 +21,8 @@ export const DEFAULT_FORMAT_OPTIONS: FormatOptions = {
     typeAnnotationSpacing: 'compact',
     operatorSpacing: true,
     maxBlankLines: 2,
+    blankLinesBetweenFunctions: 1,
+    blankLinesBetweenAttributedVariables: 1,
     sortUsings: true,
     splitAttributes: true,
     removeEmptyClassParens: true,
@@ -43,6 +49,8 @@ export function resolveFormatOptions(partial?: Partial<FormatOptions>): FormatOp
     o.indentSize = clampInt(o.indentSize, 1, 8, 4);
     o.tabSize = clampInt(o.tabSize, 1, 8, 4);
     o.maxBlankLines = clampInt(o.maxBlankLines, 0, 100, 2);
+    o.blankLinesBetweenFunctions = clampInt(o.blankLinesBetweenFunctions, 0, 10, 1);
+    o.blankLinesBetweenAttributedVariables = clampInt(o.blankLinesBetweenAttributedVariables, 0, 10, 1);
     if (o.typeAnnotationSpacing !== 'compact' && o.typeAnnotationSpacing !== 'spaced') o.typeAnnotationSpacing = 'compact';
     return o;
 }

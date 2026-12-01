@@ -25,7 +25,7 @@ describe('formatter fixtures', () => {
 
 describe('indentation', () => {
     it('normalizes 2-space and tab indentation to 4 spaces', () => {
-        expect(fmt('a := class:\n  X:int = 1\n  F():void =\n    Print("x")\n')).toBe(
+        expect(fmt('a := class:\n  X:int = 1\n  F():void =\n    Print("x")\n', { blankLinesBetweenFunctions: 0 })).toBe(
             'a := class:\n    X:int = 1\n    F():void =\n        Print("x")\n',
         );
         expect(fmt('a := class:\n\tX:int = 1\n')).toBe('a := class:\n    X:int = 1\n');
@@ -33,7 +33,7 @@ describe('indentation', () => {
 
     it('keeps block structure when dedenting several levels', () => {
         const src = 'A():void =\n   if (X):\n         Y()\n   Z()\nB():void = {}\n';
-        expect(fmt(src)).toBe('A():void =\n    if (X):\n        Y()\n    Z()\nB():void = {}\n');
+        expect(fmt(src, { blankLinesBetweenFunctions: 0 })).toBe('A():void =\n    if (X):\n        Y()\n    Z()\nB():void = {}\n');
     });
 
     it('indents continuation lines inside brackets', () => {
@@ -99,6 +99,19 @@ describe('spacing', () => {
         );
     });
 
+    it.each([
+        ['var X:?agent = false', 'var X : ?agent = false'],
+        ['F<public>()<suspends>:void = {}', 'F<public>()<suspends> : void = {}'],
+        ['G(Cb:type {_(:float):void}, :int):void', 'G(Cb : type {_(:float) : void}, :int) : void'],
+        ['(/Verse.org/X:)Name:int = 1', '(/Verse.org/X:)Name : int = 1'],
+        ['Foo(X:t where t:type):t = X', 'Foo(X : t where t : type) : t = X'],
+        ['for (Item:Items):', 'for (Item : Items):'],
+        ['a := class(b):', 'a := class(b):'],
+        ['if (X > 0):', 'if (X > 0):'],
+    ])('spaced annotations: %s', (input, expected) => {
+        expect(fmt(input + '\n', { typeAnnotationSpacing: 'spaced' })).toBe(expected + '\n');
+    });
+
     it('keeps original operator spacing when operatorSpacing is off', () => {
         expect(fmt('X := A+B * C\n', { operatorSpacing: false })).toBe('X := A+B * C\n');
     });
@@ -130,6 +143,118 @@ describe('rewrites', () => {
         expect(fmt('a := class(b):\n    X:int = 1\n')).toBe('a := class(b):\n    X:int = 1\n');
         expect(fmt('a := class():\n    X:int = 1\n', { removeEmptyClassParens: false })).toBe(
             'a := class():\n    X:int = 1\n',
+        );
+    });
+});
+
+describe('blankLinesBetweenFunctions', () => {
+    it('separates stacked functions by default', () => {
+        const src = 'c := class:\n    A():void =\n        X()\n    B():void =\n        Y()\n    C():int = 1\n';
+        expect(fmt(src)).toBe('c := class:\n    A():void =\n        X()\n\n    B():void =\n        Y()\n\n    C():int = 1\n');
+    });
+
+    it('does not add a blank line right after the block header', () => {
+        expect(fmt('c := class:\n    A():void = {}\n')).toBe('c := class:\n    A():void = {}\n');
+    });
+
+    it('keeps doc comments and attributes attached to the function', () => {
+        const src = 'c := class:\n    X:int = 0\n    # Docs\n    @experimental\n    A():void =\n        Y()\n    Z:int = 1\n';
+        expect(fmt(src)).toBe(
+            'c := class:\n    X:int = 0\n\n    # Docs\n    @experimental\n    A():void =\n        Y()\n\n    Z:int = 1\n',
+        );
+    });
+
+    it('separates functions from neighbouring fields and top-level code', () => {
+        expect(fmt('X:int = 0\nF():void = {}\nY:int = 1\n')).toBe('X:int = 0\n\nF():void = {}\n\nY:int = 1\n');
+    });
+
+    it('ignores declarations without a body, calls, and parametric types', () => {
+        const iface = 'i := interface:\n    A():void\n    B():void\n';
+        expect(fmt(iface)).toBe(iface);
+        const calls = 'F():void =\n    Print("a")\n    Print("b")\n';
+        expect(fmt(calls)).toBe(calls);
+        const types = 'X:int = 0\nmy_box(t:type) := class:\n    V:t\n';
+        expect(fmt(types)).toBe(types);
+    });
+
+    it('handles extension methods and nested blocks', () => {
+        const src = '(V:vector3).A():float = V.X\n(V:vector3).B():float = V.Y\n';
+        expect(fmt(src)).toBe('(V:vector3).A():float = V.X\n\n(V:vector3).B():float = V.Y\n');
+        const nested = 'F():void =\n    if (X):\n        Y()\n    Z()\nG():void = {}\n';
+        expect(fmt(nested)).toBe('F():void =\n    if (X):\n        Y()\n    Z()\n\nG():void = {}\n');
+    });
+
+    it('keeps existing extra blank lines and can be turned off', () => {
+        const src = 'A():void = {}\n\n\nB():void = {}\nC():void = {}\n';
+        expect(fmt(src)).toBe('A():void = {}\n\n\nB():void = {}\n\nC():void = {}\n');
+        expect(fmt(src, { blankLinesBetweenFunctions: 0 })).toBe(src);
+        expect(fmt('A():void = {}\nB():void = {}\n', { blankLinesBetweenFunctions: 2 })).toBe('A():void = {}\n\n\nB():void = {}\n');
+    });
+});
+
+describe('blankLinesBetweenAttributedVariables', () => {
+    it('separates variables with attributes but keeps plain ones stacked', () => {
+        const src = [
+            'c := class(creative_device):',
+            '    @editable A:button_device = button_device{}',
+            '    @editable',
+            '    B:timer_device = timer_device{}',
+            '    var X:int = 0',
+            '    var Y:int = 0',
+            '',
+        ].join('\n');
+        expect(fmt(src)).toBe(
+            [
+                'c := class(creative_device):',
+                '    @editable',
+                '    A:button_device = button_device{}',
+                '',
+                '    @editable',
+                '    B:timer_device = timer_device{}',
+                '',
+                '    var X:int = 0',
+                '    var Y:int = 0',
+                '',
+            ].join('\n'),
+        );
+    });
+
+    it('keeps doc comments and multiple attributes attached', () => {
+        const src = [
+            'c := class:',
+            '    X:int = 0',
+            '    # Speed in m/s',
+            '    @editable_number(float) {MinValue := option {0.0}}',
+            '    @experimental',
+            '    Speed:float = 1.0',
+            '    Y:int = 0',
+            '',
+        ].join('\n');
+        expect(fmt(src)).toBe(
+            [
+                'c := class:',
+                '    X:int = 0',
+                '',
+                '    # Speed in m/s',
+                '    @editable_number(float) {MinValue := option {0.0}}',
+                '    @experimental',
+                '    Speed:float = 1.0',
+                '',
+                '    Y:int = 0',
+                '',
+            ].join('\n'),
+        );
+    });
+
+    it('works when attributes stay on the same line', () => {
+        const src = 'c := class:\n    @editable A:int = 1\n    @editable B:int = 2\n';
+        expect(fmt(src, { splitAttributes: false })).toBe('c := class:\n    @editable A:int = 1\n\n    @editable B:int = 2\n');
+    });
+
+    it('can be turned off independently of function spacing', () => {
+        const src = 'c := class:\n    @editable\n    A:int = 1\n    @editable\n    B:int = 2\n    F():void = {}\n';
+        expect(fmt(src, { blankLinesBetweenAttributedVariables: 0 })).toBe(
+            'c := class:\n    @editable\n    A:int = 1\n    @editable\n    B:int = 2\n\n    F():void = {}\n',
         );
     });
 });

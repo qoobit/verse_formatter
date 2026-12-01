@@ -106,6 +106,20 @@
                     "minimum": 0,
                     "description": "Maximum number of consecutive blank lines to keep."
                 },
+                "qoobitVerse.format.blankLinesBetweenFunctions": {
+                    "type": "integer",
+                    "default": 1,
+                    "minimum": 0,
+                    "maximum": 10,
+                    "markdownDescription": "Minimum number of blank lines that separate a function definition from the statements before and after it in the same block. Doc comments and attributes directly above a function stay attached to it. Existing extra blank lines are kept (up to `#qoobitVerse.format.maxBlankLines#`). Set to `0` to keep your existing spacing."
+                },
+                "qoobitVerse.format.blankLinesBetweenAttributedVariables": {
+                    "type": "integer",
+                    "default": 1,
+                    "minimum": 0,
+                    "maximum": 10,
+                    "markdownDescription": "Minimum number of blank lines that separate a variable that has attributes (such as `@editable`) from the statements before and after it. Its attribute lines and doc comments stay attached to it. Variables without attributes can still be stacked line after line. Set to `0` to keep your existing spacing."
+                },
                 "qoobitVerse.format.sortUsings": {
                     "type": "boolean",
                     "default": true,

@@ -20,6 +20,8 @@ It works alongside Epic's official Verse extension: Epic's extension provides sy
 | Attributes on their own line | `@editable Button:button_device = …` | `@editable` ⏎ `Button:button_device = …` |
 | No `()` on non-inheriting classes | `my_class := class():` | `my_class := class:` |
 | `using` sorted alphabetically | | `using { /Fortnite.com/… }` before `using { /Verse.org/… }` |
+| Functions separated by a blank line *(QOOBIT preference)* | stacked `A():void =` / `B():void =` | one blank line between them |
+| Variables with attributes separated by a blank line *(QOOBIT preference)* | stacked `@editable` fields | one blank line around each `@editable` field; plain `var`s still stack |
 
 The formatter also trims trailing whitespace, collapses runs of blank lines, keeps your line endings (CRLF/LF), and adds a final newline.
 
@@ -80,9 +82,11 @@ VS Code uses one default formatter per language. If Epic's extension is installe
 | `qoobitVerse.format.enable` | `true` | Enable formatting. |
 | `qoobitVerse.format.indentSize` | `4` | Spaces per indentation level. |
 | `qoobitVerse.format.tabSize` | `4` | Width used to read existing tabs. |
-| `qoobitVerse.format.typeAnnotationSpacing` | `compact` | `compact` → `X:int`; `spaced` → `X : int`. |
+| `qoobitVerse.format.typeAnnotationSpacing` | `compact` | `compact` → `X:int` (style guide); `spaced` → `X : int`. Anonymous parameters stay `(:float)` either way. |
 | `qoobitVerse.format.operatorSpacing` | `true` | Spaces around binary operators. |
 | `qoobitVerse.format.maxBlankLines` | `2` | Maximum consecutive blank lines. |
+| `qoobitVerse.format.blankLinesBetweenFunctions` | `1` | Minimum blank lines around each function definition in a block. Doc comments and attributes above a function stay attached to it. `0` keeps your existing spacing. |
+| `qoobitVerse.format.blankLinesBetweenAttributedVariables` | `1` | Minimum blank lines around each variable that has attributes (`@editable`, `@editable_number(...)`, …). Its attributes and doc comments stay attached; plain variables can still be stacked. `0` keeps your existing spacing. |
 | `qoobitVerse.format.sortUsings` | `true` | Sort contiguous `using { … }` blocks. |
 | `qoobitVerse.format.splitAttributes` | `true` | Move attributes onto their own line. |
 | `qoobitVerse.format.removeEmptyClassParens` | `true` | `class():` → `class:`. |
