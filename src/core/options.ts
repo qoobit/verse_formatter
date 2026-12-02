@@ -9,6 +9,8 @@ export interface FormatOptions {
     /** Minimum blank lines around variables that have attributes such as @editable (0 = keep existing spacing). */
     blankLinesBetweenAttributedVariables: number;
     sortUsings: boolean;
+    /** Add `using { /Path }` statements for names found in the UEFN digests (needs an import context). */
+    addMissingImports: boolean;
     splitAttributes: boolean;
     removeEmptyClassParens: boolean;
     trimTrailingWhitespace: boolean;
@@ -24,6 +26,7 @@ export const DEFAULT_FORMAT_OPTIONS: FormatOptions = {
     blankLinesBetweenFunctions: 1,
     blankLinesBetweenAttributedVariables: 1,
     sortUsings: true,
+    addMissingImports: true,
     splitAttributes: true,
     removeEmptyClassParens: true,
     trimTrailingWhitespace: true,

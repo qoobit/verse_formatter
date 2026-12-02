@@ -25,6 +25,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
     context.subscriptions.push(
         vscode.commands.registerCommand('qoobitVerse.setAsDefaultFormatter', setAsDefaultFormatter),
+        vscode.commands.registerCommand('qoobitVerse.addMissingImports', () =>
+            vscode.commands.executeCommand('editor.action.sourceAction', { kind: 'source.addMissingImports', apply: 'first' }),
+        ),
         vscode.commands.registerCommand('qoobitVerse.restartServer', async () => {
             await client?.restart();
             void vscode.window.showInformationMessage('QOOBIT Verse language server restarted.');

@@ -20,4 +20,7 @@ export const RULES: Record<string, RuleInfo> = {
     QV204: { id: 'QV204', defaultSeverity: 'info', description: 'Put each attribute on its own line.' },
     QV205: { id: 'QV205', defaultSeverity: 'info', description: 'Avoid more than three conditions in a single-line if (...); use the multi-line if:/then: form.' },
     QV206: { id: 'QV206', defaultSeverity: 'info', description: 'If a function uses an explicit return anywhere, all of its returns should be explicit.' },
+    QV301: { id: 'QV301', defaultSeverity: 'info', description: 'A name comes from a module that is not imported (needs the UEFN digests).' },
+    QV302: { id: 'QV302', defaultSeverity: 'info', description: 'A name comes from several modules that are not imported; pick one (needs the UEFN digests).' },
+    QV303: { id: 'QV303', defaultSeverity: 'hint', description: 'Nothing from this imported module is used in the file; shown faded (needs the UEFN digests).' },
 };

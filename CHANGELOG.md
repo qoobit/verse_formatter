@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.0
+
+Missing and unused imports.
+
+- Formatting a whole document adds missing `using { /Path }` statements, or uncomments a matching
+  `# using { ... }` line; `sortUsings` then puts them in order. Modules are found from tokens, so the
+  file doesn't need to compile. Names defined in several modules are matched by archetype field names
+  or by modules already imported, and are never guessed. Extension methods called with a dot
+  (`NewEntity.SetGlobalTransform(...)`) count too when the file states the value's type
+  (`NewEntity := Wall1{}`, `X:entity`) and that type inherits the extended one.
+  Format Selection never adds imports.
+- `qoobitVerse.format.addMissingImports` setting (default `true`) to turn this off during formatting.
+- **QOOBIT Verse: Add Missing Imports** command and `source.addMissingImports` code action
+  (usable in `editor.codeActionsOnSave`).
+- Import diagnostics: QV301 (missing import, with a quick fix), QV302 (ambiguous name, with a quick
+  fix per module) and QV303 (unused import, shown faded with an optional quick fix to remove it).
+- API data comes from UEFN's digests, first match wins: the file's UEFN project (through its
+  `.vproject`), then `qoobitVerse.imports.digestPaths` (your own digest files or folders), then
+  digests in the open workspace folders, then the newest built-in digests any UEFN project on this
+  machine has. The extension ships no Epic digests. If none are found, a warning is shown once.
+- CLI: `--add-imports` and `--digests=<path>`. The current folder is searched like a workspace folder.
+- Fix: the language server no longer exits when a client rejects a warning popup, including the
+  "could not format" warning from 0.1.0.
+
 ## 0.1.0
 
 Initial release.

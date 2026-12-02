@@ -2,7 +2,7 @@
     "name": "verse-formatter",
     "displayName": "QOOBIT Verse Formatter",
     "description": "Formats Verse (.verse) files and checks naming conventions according to Epic's Verse Code Style Guide.",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "publisher": "qoobit",
     "author": {
         "name": "QOOBIT"
@@ -53,6 +53,12 @@
                 "command": "qoobitVerse.setAsDefaultFormatter",
                 "title": "Set as Default Verse Formatter",
                 "category": "QOOBIT Verse"
+            },
+            {
+                "command": "qoobitVerse.addMissingImports",
+                "title": "Add Missing Imports",
+                "category": "QOOBIT Verse",
+                "enablement": "editorLangId == verse"
             },
             {
                 "command": "qoobitVerse.restartServer",
@@ -125,6 +131,11 @@
                     "default": true,
                     "description": "Sort contiguous blocks of single-line `using { ... }` statements alphabetically."
                 },
+                "qoobitVerse.format.addMissingImports": {
+                    "type": "boolean",
+                    "default": true,
+                    "markdownDescription": "When formatting a whole document, add `using { /Path }` for names that come from a module the file does not import yet (for example `vector3` → `using { /Verse.org/SpatialMath }`). A commented-out `# using { … }` for that module is uncommented instead. Names that several modules define are never guessed: they are reported (QV302) with a quick fix per module. Uses Verse digests: the file's UEFN project digests, `#qoobitVerse.imports.digestPaths#`, digests in the workspace, or the newest UEFN digests on this machine. The extension ships none of its own. Also available on its own as **QOOBIT Verse: Add Missing Imports** and as the `source.addMissingImports` code action."
+                },
                 "qoobitVerse.format.splitAttributes": {
                     "type": "boolean",
                     "default": true,
@@ -169,6 +180,14 @@
                             "error"
                         ]
                     }
+                },
+                "qoobitVerse.imports.digestPaths": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "default": [],
+                    "markdownDescription": "Your own Verse digests, for files that are not in a UEFN project. Each entry is a `*.digest.verse` file, a folder that contains digests, or a UEFN VerseProject folder such as `%LOCALAPPDATA%/UnrealEditorFortnite/Saved/VerseProject/MyProject`. `~`, `%VAR%` and `${env:VAR}` are expanded. Files in a UEFN project always use that project's own digests. If this is empty, digests in the open workspace folders are used, then the newest UEFN digests on this machine."
                 },
                 "qoobitVerse.promptDefaultFormatter": {
                     "type": "boolean",

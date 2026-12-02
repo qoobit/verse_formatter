@@ -5,6 +5,8 @@ import { collectSpacedBraces, separator, SpacingContext } from './rules/spacing'
 import { attributeEnd, removeEmptyClassParens, sortUsings, splitAttributes } from './rules/rewrites';
 import { computeEdits, TextEditOffsets } from './diff';
 import { isFunctionDefinition } from './syntax';
+import { analyzeImports, ImportContext } from './imports/analyze';
+import { insertUsings } from './imports/apply';
 
 export interface FormatResult {
     /** Formatted text (equal to the input when formatting was skipped). */
@@ -42,12 +44,18 @@ export function prepare(text: string, tabSize: number): Prepared {
     return { tokens, partner, lines };
 }
 
-/** Format a whole Verse document. Never throws. */
-export function formatVerse(input: string, partial?: Partial<FormatOptions>): FormatResult {
+/**
+ * Format a whole Verse document. Never throws.
+ *
+ * With an import context and `addMissingImports` on, missing `using` statements are added
+ * first, as a separate text pass, and the result is then formatted (so `sortUsings` orders them).
+ */
+export function formatVerse(input: string, partial?: Partial<FormatOptions>, imports?: ImportContext): FormatResult {
     const options = resolveFormatOptions(partial);
     try {
-        const output = formatUnchecked(input, options);
-        const problem = verify(input, output, options);
+        const source = imports && options.addMissingImports ? addMissingImports(input, imports) : input;
+        const output = formatUnchecked(source, options);
+        const problem = verify(source, output, options);
         if (problem) return { text: input, error: problem };
         return { text: output };
     } catch (e) {
@@ -56,16 +64,23 @@ export function formatVerse(input: string, partial?: Partial<FormatOptions>): Fo
     }
 }
 
+/** Returns `input` with `using` statements added for every missing import that has a single candidate module. */
+export function addMissingImports(input: string, imports: ImportContext): string {
+    const { missing } = analyzeImports(input, imports);
+    return insertUsings(input, missing.map((m) => m.path));
+}
+
 /**
  * Format and return minimal edits. If `range` (zero-based inclusive physical lines)
- * is given, only edits touching those lines are returned.
+ * is given, only edits touching those lines are returned, and imports are not added.
  */
 export function formatEdits(
     input: string,
     partial?: Partial<FormatOptions>,
     range?: { startLine: number; endLine: number },
+    imports?: ImportContext,
 ): { edits: TextEditOffsets[]; error?: string } {
-    const result = formatVerse(input, partial);
+    const result = formatVerse(input, partial, range ? undefined : imports);
     if (result.error) return { edits: [], error: result.error };
     let edits = computeEdits(input, result.text);
     if (range) {

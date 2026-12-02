@@ -7,6 +7,9 @@ import { colonKind } from '../rules/spacing';
 import { isPascalCase, isSnakeCase, toPascalCase, toSnakeCase } from './case';
 import { RULES } from './rules';
 import { looksLikeParams, splitItems } from '../syntax';
+import { analyzeImports, ImportContext } from '../imports/analyze';
+import { insertUsings } from '../imports/apply';
+import { computeEdits } from '../diff';
 
 export { RULES } from './rules';
 
@@ -28,11 +31,15 @@ export interface LintDiagnostic {
     message: string;
     range: Range;
     fixes?: LintFix[];
+    /** Code that does nothing (shown faded, e.g. an unused `using`). */
+    unnecessary?: boolean;
 }
 export interface LintOptions {
     indentSize?: number;
     tabSize?: number;
     rules?: Record<string, Severity>;
+    /** Symbols from the UEFN digests; enables the import rules (QV301–QV303). */
+    imports?: ImportContext;
 }
 
 /** Words that are never declared names. */
@@ -99,10 +106,10 @@ export function lintVerse(text: string, options: LintOptions = {}): LintDiagnost
     const { tokens, partner, lines } = prepared;
     const eol = detectEol(body);
     const diags: LintDiagnostic[] = [];
-    const report = (code: string, range: Range, message: string, fixes?: LintFix[]) => {
+    const report = (code: string, range: Range, message: string, fixes?: LintFix[], unnecessary?: boolean) => {
         const sev = severityOf(code);
         if (sev === 'off') return;
-        diags.push({ code, severity: sev, message: `${message} (${code})`, range, fixes });
+        diags.push({ code, severity: sev, message: `${message} (${code})`, range, fixes, unnecessary });
     };
 
     const renameFix = (name: string, to: string): LintFix => ({
@@ -259,7 +266,53 @@ export function lintVerse(text: string, options: LintOptions = {}): LintDiagnost
         }
     }
 
+    if (options.imports) {
+        const analysis = analyzeImports(body, options.imports);
+        const addFix = (path: string): LintFix => ({ title: `Add 'using { ${path} }'`, edits: textEdits(body, insertUsings(body, [path])) });
+        for (const m of analysis.missing) {
+            const fix = addFix(m.path);
+            for (const { name, token } of m.names) {
+                report('QV301', tokenRange(token), `'${name}' is defined in ${m.path}, which is not imported.`, [fix]);
+            }
+        }
+        for (const a of analysis.ambiguous) {
+            report(
+                'QV302',
+                tokenRange(a.token),
+                `'${a.name}' is defined in several modules that are not imported: ${a.candidates.join(', ')}.`,
+                a.candidates.map(addFix),
+            );
+        }
+        for (const u of analysis.unused) {
+            const range = { start: { line: u.line, character: 0 }, end: { line: u.line + 1, character: 0 } };
+            report(
+                'QV303',
+                { start: { line: u.line, character: 0 }, end: tokenEnd(u.token) },
+                `Nothing from ${u.path} is used in this file.`,
+                [{ title: `Remove 'using { ${u.path} }'`, edits: [{ range, newText: '' }] }],
+                true,
+            );
+        }
+    }
+
     return applySuppressions(diags, tokens);
+}
+
+/** Edits that turn `before` into `after`, as line/character ranges in `before`. */
+function textEdits(before: string, after: string): LintFix['edits'] {
+    const starts = [0];
+    for (let i = 0; i < before.length; i++) if (before.charCodeAt(i) === 10) starts.push(i + 1);
+    const pos = (offset: number): Position => {
+        let lo = 0;
+        let hi = starts.length - 1;
+        while (lo < hi) {
+            const mid = (lo + hi + 1) >> 1;
+            if (starts[mid] <= offset) lo = mid;
+            else hi = mid - 1;
+        }
+        return { line: lo, character: offset - starts[lo] };
+    };
+    return computeEdits(before, after).map((e) => ({ range: { start: pos(e.startOffset), end: pos(e.endOffset) }, newText: e.newText }));
 }
 
 /** Bindings inside `if (...)`, `for (...)`: `X := Foo[]`, `X : Items`, `K -> V : Map`. */

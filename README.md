@@ -32,6 +32,35 @@ The formatter also trims trailing whitespace, collapses runs of blank lines, kee
 - After formatting, it checks that every token is unchanged and that formatting again gives the same result. If either check fails, nothing is applied.
 - String contents, comments and member-access/dot-space forms (`spawn. F()`) are never rewritten.
 
+### Missing and unused imports
+
+When you format a whole document, the formatter adds the `using { /Path }` statements the file is missing. For example, a file that uses `vector3` and `transform` without importing their module gets `using { /Verse.org/SpatialMath }`. If the file has a commented-out `# using { /Verse.org/SpatialMath }`, that line is uncommented instead, and `sortUsings` puts it in order.
+
+- **The file doesn't need to compile.** Imports are found from tokens, so a file with an unfinished `if` still gets its imports, as long as it tokenizes (no unclosed brackets or strings).
+- **Where the API data comes from**, first match wins:
+  1. For a file in a UEFN project: that project's own digests, found through `%LOCALAPPDATA%/UnrealEditorFortnite/Saved/VerseProject/<Project>/vproject/<Project>.vproject` (written when UEFN opens the project). These match the project's Fortnite build exactly.
+  2. Digests you list in `qoobitVerse.imports.digestPaths`.
+  3. Digests in the open workspace folders. UEFN's generated workspace includes its "Built-in Digests" folder, or your repository can keep its own copy.
+  4. The newest built-in digests any UEFN project on this machine has.
+
+  The extension doesn't ship any Epic digests. Without UEFN on the machine, point `qoobitVerse.imports.digestPaths` at a copy.
+- **No guessing.** If several modules define a name (`vector3` is in both `/Verse.org/SpatialMath` and `/UnrealEngine.com/Temporary/SpatialMath`), the field names in `vector3{Left := …}` pick the right one. A module the file already imports also settles it. If the name is still ambiguous, nothing is added: the name is reported (QV302) with a quick fix for each module.
+- **Extension methods count too.** `NewEntity.SetGlobalTransform(...)` needs `/Verse.org/SceneGraph`, because `SetGlobalTransform` extends `entity` there. It is detected when the file states the value's type (`NewEntity := Wall1{}`, `Target:entity`) and that type is, or inherits from, the extended type. If the type is unknown, or has its own method of that name, nothing is added.
+- **Unused imports are faded, not removed.** A `using` that provides nothing the file uses is shown faded (QV303), with an optional quick fix to remove it.
+- **Also available on its own** as **QOOBIT Verse: Add Missing Imports**, from the Source Action menu, or on save:
+
+  ```jsonc
+  "[verse]": { "editor.codeActionsOnSave": { "source.addMissingImports": "explicit" } }
+  ```
+
+To turn it off during formatting, set `qoobitVerse.format.addMissingImports` to `false`. Range formatting (Format Selection) never adds imports.
+
+**Using your own digests.** If no digests are found, imports are left alone and a warning is shown once. Point `qoobitVerse.imports.digestPaths` at `*.digest.verse` files, a folder that contains them, or a UEFN VerseProject folder:
+
+```jsonc
+"qoobitVerse.imports.digestPaths": ["%LOCALAPPDATA%/UnrealEditorFortnite/Saved/VerseProject/MyProject"]
+```
+
 ### Naming and style diagnostics
 
 | Rule | Default | Description |
@@ -49,6 +78,9 @@ The formatter also trims trailing whitespace, collapses runs of blank lines, kee
 | QV204 | info | Attribute on the same line as the declaration. |
 | QV205 | info | More than three conditions in a single-line `if (...)`. |
 | QV206 | info | A function that mixes `return` with an implicit final result. |
+| QV301 | info | A name comes from a module that isn't imported. Quick fix adds the `using`. *(needs digests)* |
+| QV302 | info | A name comes from several modules that aren't imported. One quick fix per module. *(needs digests)* |
+| QV303 | hint | Nothing from an imported module is used. Shown faded. *(needs digests)* |
 
 Only names **declared in the current file** are checked. Calls to Epic APIs and `<override>` methods are never flagged.
 
@@ -88,6 +120,7 @@ VS Code uses one default formatter per language. If Epic's extension is installe
 | `qoobitVerse.format.blankLinesBetweenFunctions` | `1` | Minimum blank lines around each function definition in a block. Doc comments and attributes above a function stay attached to it. `0` keeps your existing spacing. |
 | `qoobitVerse.format.blankLinesBetweenAttributedVariables` | `1` | Minimum blank lines around each variable that has attributes (`@editable`, `@editable_number(...)`, …). Its attributes and doc comments stay attached; plain variables can still be stacked. `0` keeps your existing spacing. |
 | `qoobitVerse.format.sortUsings` | `true` | Sort contiguous `using { … }` blocks. |
+| `qoobitVerse.format.addMissingImports` | `true` | Add missing `using { … }` statements when formatting a whole document (needs digests). |
 | `qoobitVerse.format.splitAttributes` | `true` | Move attributes onto their own line. |
 | `qoobitVerse.format.removeEmptyClassParens` | `true` | `class():` → `class:`. |
 | `qoobitVerse.format.trimTrailingWhitespace` | `true` | Trim trailing whitespace. |
@@ -95,6 +128,7 @@ VS Code uses one default formatter per language. If Epic's extension is installe
 | `qoobitVerse.lint.enable` | `true` | Enable diagnostics. |
 | `qoobitVerse.lint.ignoreDigestFiles` | `true` | Skip generated `*.digest.verse` files. |
 | `qoobitVerse.lint.rules` | `{}` | Per-rule severity, e.g. `{ "QV105": "off", "QV102": "error" }`. |
+| `qoobitVerse.imports.digestPaths` | `[]` | Your own digest files, digest folders or UEFN VerseProject folders, for files outside a UEFN project. |
 | `qoobitVerse.promptDefaultFormatter` | `true` | Offer to become the default Verse formatter. |
 
 ## Command line
@@ -106,6 +140,8 @@ node dist/cli.js --check Content/**/*.verse    # exit 1 if anything needs format
 node dist/cli.js --write Content/**/*.verse    # format in place
 node dist/cli.js --lint  Content/**/*.verse    # print diagnostics
 node dist/cli.js file.verse                    # print formatted output
+node dist/cli.js --write --add-imports Content/**/*.verse   # also add missing imports
+node dist/cli.js --lint --digests=<folder> file.verse       # your own digests, outside a UEFN project
 ```
 
 ## Development
